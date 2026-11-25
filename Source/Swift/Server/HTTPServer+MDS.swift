@@ -732,9 +732,6 @@ extension HTTPServer {
 
 			// Catch errors
 			do {
-				// Query count
-				let	count = try documentStorage!.documentGetCount(for: info.documentType, activeOnly: false)
-
 				// Check requested flavor
 				if let documentIDs = info.documentIDs {
 					// Check fullInfo
@@ -768,23 +765,23 @@ extension HTTPServer {
 					// Check fullInfo
 					if info.fullInfo {
 						// Get full infos
-						let	documentFullInfos =
+						let	(totalCount, documentFullInfos) =
 									try documentStorage!.documentFullInfos(for: info.documentType,
 											sinceRevision: revision, count: info.count)
 
 						return (.ok,
 								[HTTPURLResponse.contentRangeHeader(for: "documents", start: 0,
-										length: Int64(documentFullInfos.count), size: Int64(count))],
+										length: Int64(documentFullInfos.count), size: Int64(totalCount))],
 								.json(documentFullInfos.map({ $0.httpServicesInfo })))
 					} else {
 						// Get revision infos
-						let	documentRevisionInfos =
+						let	(totalCount, documentRevisionInfos) =
 									try documentStorage!.documentRevisionInfos(for: info.documentType,
 											sinceRevision: revision, count: info.count)
 
 						return (.ok,
 								[HTTPURLResponse.contentRangeHeader(for: "documents", start: 0,
-										length: Int64(documentRevisionInfos.count), size: Int64(count))],
+										length: Int64(documentRevisionInfos.count), size: Int64(totalCount))],
 								.json(documentRevisionInfos.map({ $0.httpServicesInfo })))
 					}
 				} else {

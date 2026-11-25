@@ -2051,6 +2051,15 @@ class MDSSQLiteDatabaseManager {
 	}
 
 	//------------------------------------------------------------------------------------------------------------------
+	func documentCount(for documentType :String, sinceRevision :Int) -> Int {
+		// Return count
+		return self.documentTables(for: documentType).infoTable.count(
+				where:
+						SQLiteWhere(tableColumn: DocumentTypeInfoTable.revisionTableColumn, comparison: ">",
+								value: sinceRevision))
+	}
+
+	//------------------------------------------------------------------------------------------------------------------
 	func documentTypeIsKnown(_ documentType :String) -> Bool {
 		// Check if have last revision for this document type
 		self.documentLastRevisionByDocumentType.value(for: documentType) != nil

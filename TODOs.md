@@ -64,6 +64,13 @@ every implementation: Swift (`MDSEphemeral`, `MDSSQLite`, `MDSRemoteStorage`, se
 wire-protocol endpoints. `Info` stays. This store currently participates in the coarse `noteChangesMade` signal
 (`internalSet`), so that call site goes away with it.
 
+**W14 — `MDSRemoteStorageCache` holds one document storage only.** `M`. Swift only (the only client with a cache).
+The cache names its document tables by document type alone (`MDSRemoteStorageCache.sqliteTable(for:)`), and its
+`Info` keys carry no `documentStorageID` either. Two `MDSRemoteStorage`s with different `documentStorageID`s
+sharing one cache (same `storageFolder` and `databaseName`) overwrite each other's documents and revisions. Today
+the only safe use is one cache per document storage. Separate the document tables, and any per-type state such as
+the last revision received, by `documentStorageID`, with a cache version migration for existing tables.
+
 ## Notes
 
 Observations, not scheduled work. Referenced as N1, N2, ...

@@ -29,6 +29,7 @@ typedef	TMDSUpdateInfo<CString>							MDSUpdateInfo;
 
 //----------------------------------------------------------------------------------------------------------------------
 // MARK: - CMDSEphemeral::Internals
+
 class CMDSEphemeral::Internals {
 	// AttachmentContentInfo
 	public:
@@ -284,7 +285,7 @@ class CMDSEphemeral::Internals {
 				TNDictionary<AttachmentContentInfo>	mAttachmentContentInfoByAttachmentID;
 		};
 
-	// More Types
+	// Types
 	public:
 		typedef	TMDSBatch<I<DocumentBacking> >				Batch;
 		typedef	Batch::DocumentInfo							BatchDocumentInfo;
@@ -292,6 +293,24 @@ class CMDSEphemeral::Internals {
 		typedef	TDictionary<BatchDocumentInfoByDocumentID>	BatchDocumentInfoByDocumentIDByDocumentType;
 		typedef	TArray<I<DocumentBacking> >					DocumentBackings;
 		typedef	TVResult<DocumentBackings>					DocumentBackingsResult;
+
+	// DocumentBackingsAndCount
+	public:
+		struct DocumentBackingsAndCount : public TV2<DocumentBackings, UInt32> {
+			// Methods
+											DocumentBackingsAndCount(const DocumentBackings& documentBackings,
+													UInt32 count) :
+												TV2<DocumentBackings, UInt32>(documentBackings, count)
+												{}
+
+				const	DocumentBackings&	getDocumentBackings() const
+												{ return getA(); }
+						UInt32				getCount() const
+												{ return getB(); }
+		};
+	
+	// DocumentBackingsAndCountResult
+	typedef TVResult<DocumentBackingsAndCount>	DocumentBackingsAndCountResult;
 
 	// Methods
 	public:
@@ -390,7 +409,7 @@ class CMDSEphemeral::Internals {
 																OV<TNArray<CString> >(updatedValues) :
 																OV<TNArray<CString> >();
 													}
-				DocumentBackingsResult			documentBackingsGet(const CString& documentType, UInt32 sinceRevision,
+				DocumentBackingsAndCountResult	documentBackingsGet(const CString& documentType, UInt32 sinceRevision,
 														const OV<UInt32>& count = OV<UInt32>(), bool activeOnly = false)
 													{
 														// Setup
@@ -425,19 +444,26 @@ class CMDSEphemeral::Internals {
 
 														if (!isKnownDocumentType)
 															// Document type not found
-															return TVResult<DocumentBackings>(
+															return DocumentBackingsAndCountResult(
 																	mDocumentStorage.getUnknownDocumentTypeError(
 																			documentType));
 														else if (!count.hasValue())
 															// No count
-															return TVResult<DocumentBackings>(documentBackings);
+															return DocumentBackingsAndCountResult(
+																	DocumentBackingsAndCount(documentBackings,
+																			documentBackings.getCount()));
 														else {
+															// Note count before taking only the first ones
+															UInt32	totalCount = documentBackings.getCount();
+
 															// Sort by revision
 															documentBackings.sort(
 																	DocumentBacking::compareRevision, nil);
 
-															return TVResult<DocumentBackings>(
-																	documentBackings.popFirst(*count));
+															return DocumentBackingsAndCountResult(
+																	DocumentBackingsAndCount(
+																			documentBackings.popFirst(*count),
+																			totalCount));
 														}
 													}
 				DocumentBackingsResult			documentBackingsGet(const CString& documentType,
@@ -674,18 +700,19 @@ class CMDSEphemeral::Internals {
 														const CMDSDocument::Info& documentInfo, UInt32 sinceRevision)
 													{
 														// Setup
-														DocumentBackingsResult	documentBackingsResult =
-																						documentBackingsGet(
-																								documentType,
-																								sinceRevision);
-														if (documentBackingsResult.hasError())
+														DocumentBackingsAndCountResult	documentBackingsAndCountResult =
+																								documentBackingsGet(
+																										documentType,
+																										sinceRevision);
+														if (documentBackingsAndCountResult.hasError())
 															// Error
 															return TNArray<MDSUpdateInfo>();
 
 														// Iterate results
 														TNArray<MDSUpdateInfo>	updateInfos;
 														for (TArray<I<DocumentBacking> >::Iterator iterator =
-																		documentBackingsResult.getValue().getIterator();
+																		documentBackingsAndCountResult->
+																				getDocumentBackings().getIterator();
 																iterator; iterator++)
 															// Add UpdateInfo
 															updateInfos +=
@@ -1679,13 +1706,14 @@ OV<SError> CMDSEphemeral::documentIterate(const CMDSDocument::Info& documentInfo
 		return OV<SError>(getIllegalInBatchError());
 
 	// Iterate document backings
-	Internals::DocumentBackingsResult	documentBackingsResult =
-												mInternals->documentBackingsGet(documentInfo.getDocumentType(), 0,
-														OV<UInt32>(), activeOnly);
-	ReturnErrorIfResultError(documentBackingsResult);
+	Internals::DocumentBackingsAndCountResult	documentBackingsAndCountResult =
+														mInternals->documentBackingsGet(documentInfo.getDocumentType(),
+																0, OV<UInt32>(), activeOnly);
+	ReturnErrorIfResultError(documentBackingsAndCountResult);
 
-	for (TArray<I<Internals::DocumentBacking> >::Iterator iterator = documentBackingsResult->getIterator(); iterator;
-			iterator++) {
+	for (TArray<I<Internals::DocumentBacking> >::Iterator iterator =
+					documentBackingsAndCountResult->getDocumentBackings().getIterator();
+			iterator; iterator++) {
 		// Call proc
 		OV<SError>	error =
 							proc(documentInfo.create((*iterator)->getDocumentID(), (CMDSDocumentStorage&) *this),
@@ -2782,24 +2810,27 @@ TVResult<TArray<CMDSDocument::RevisionInfo> > CMDSEphemeral::documentRevisionInf
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-TVResult<TArray<CMDSDocument::RevisionInfo> > CMDSEphemeral::documentRevisionInfos(const CString& documentType,
-		UInt32 sinceRevision, const OV<UInt32>& count) const
+TVResult<CMDSDocumentStorageServer::DocumentRevisionInfosWithTotalCount> CMDSEphemeral::documentRevisionInfos(
+		const CString& documentType, UInt32 sinceRevision, const OV<UInt32>& count) const
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Get Document Backings
-	Internals::DocumentBackingsResult	documentBackingsResult =
-												mInternals->documentBackingsGet(documentType, sinceRevision, count);
-	ReturnValueIfResultError(documentBackingsResult,
-			TVResult<TArray<CMDSDocument::RevisionInfo> >(documentBackingsResult.getError()));
+	Internals::DocumentBackingsAndCountResult	documentBackingsAndCountResult =
+														mInternals->documentBackingsGet(documentType, sinceRevision,
+																count);
+	ReturnValueIfResultError(documentBackingsAndCountResult,
+			TVResult<DocumentRevisionInfosWithTotalCount>(documentBackingsAndCountResult.getError()));
 
 	// Iterate document backings
 	TNArray<CMDSDocument::RevisionInfo> documentRevisionInfos;
-	for (TArray<I<Internals::DocumentBacking> >::Iterator iterator = documentBackingsResult->getIterator(); iterator;
-			iterator++)
+	for (TArray<I<Internals::DocumentBacking> >::Iterator iterator =
+					documentBackingsAndCountResult->getDocumentBackings().getIterator();
+			iterator; iterator++)
 		// Add document revision info
 		documentRevisionInfos += (*iterator)->getDocumentRevisionInfo();
 
-	return TVResult<TArray<CMDSDocument::RevisionInfo> >(documentRevisionInfos);
+	return TVResult<DocumentRevisionInfosWithTotalCount>(
+			DocumentRevisionInfosWithTotalCount(documentBackingsAndCountResult->getCount(), documentRevisionInfos));
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -2824,24 +2855,27 @@ TVResult<TArray<CMDSDocument::FullInfo> > CMDSEphemeral::documentFullInfos(const
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-TVResult<TArray<CMDSDocument::FullInfo> > CMDSEphemeral::documentFullInfos(const CString& documentType,
-		UInt32 sinceRevision, const OV<UInt32>& count) const
+TVResult<CMDSDocumentStorageServer::DocumentFullInfosWithTotalCount> CMDSEphemeral::documentFullInfos(
+		const CString& documentType, UInt32 sinceRevision, const OV<UInt32>& count) const
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Get Document Backings
-	Internals::DocumentBackingsResult	documentBackingsResult =
-												mInternals->documentBackingsGet(documentType, sinceRevision, count);
-	ReturnValueIfResultError(documentBackingsResult,
-			TVResult<TArray<CMDSDocument::FullInfo> >(documentBackingsResult.getError()));
+	Internals::DocumentBackingsAndCountResult	documentBackingsAndCountResult =
+														mInternals->documentBackingsGet(documentType, sinceRevision,
+																count);
+	ReturnValueIfResultError(documentBackingsAndCountResult,
+			TVResult<DocumentFullInfosWithTotalCount>(documentBackingsAndCountResult.getError()));
 
 	// Iterate document backings
 	TNArray<CMDSDocument::FullInfo> documentFullInfos;
-	for (TArray<I<Internals::DocumentBacking> >::Iterator iterator = documentBackingsResult->getIterator(); iterator;
-			iterator++)
+	for (TArray<I<Internals::DocumentBacking> >::Iterator iterator =
+					documentBackingsAndCountResult->getDocumentBackings().getIterator();
+			iterator; iterator++)
 		// Add document full info
 		documentFullInfos += (*iterator)->getDocumentFullInfo();
 
-	return TVResult<TArray<CMDSDocument::FullInfo> >(documentFullInfos);
+	return TVResult<DocumentFullInfosWithTotalCount>(
+			DocumentFullInfosWithTotalCount(documentBackingsAndCountResult->getCount(), documentFullInfos));
 }
 
 //----------------------------------------------------------------------------------------------------------------------

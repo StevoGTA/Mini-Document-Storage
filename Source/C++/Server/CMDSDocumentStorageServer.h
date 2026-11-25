@@ -105,12 +105,12 @@ class CMDSDocumentStorageServer : public CMDSDocumentStorage {
 
 		virtual	DocumentRevisionInfosResult					documentRevisionInfos(const CString& documentType,
 																	const TArray<CString>& documentIDs) const = 0;
-		virtual	DocumentRevisionInfosResult					documentRevisionInfos(const CString& documentType,
+		virtual	DocumentRevisionInfosWithTotalCountResult	documentRevisionInfos(const CString& documentType,
 																	UInt32 sinceRevision, const OV<UInt32>& count) const
 																	= 0;
 		virtual	DocumentFullInfosResult						documentFullInfos(const CString& documentType,
 																	const TArray<CString>& documentIDs) const = 0;
-		virtual	DocumentFullInfosResult						documentFullInfos(const CString& documentType,
+		virtual	DocumentFullInfosWithTotalCountResult		documentFullInfos(const CString& documentType,
 																	UInt32 sinceRevision, const OV<UInt32>& count) const
 																	= 0;
 

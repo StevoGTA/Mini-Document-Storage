@@ -558,35 +558,9 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 	//------------------------------------------------------------------------------------------------------------------
 	public func documentIterate(for documentType :String, activeOnly: Bool, documentCreateProc :MDSDocument.CreateProc,
 			proc :MDSDocument.Proc) throws {
-		// Iterate document revision infos
-		var	documentRevisionInfos = [MDSDocument.RevisionInfo]()
-		var	startRevision = 0
-		while true {
-			// Retrieve info
-			let	(info, error) =
-						self.httpEndpointClient.documentGetDocumentRevisionInfos(
-								documentStorageID: self.documentStorageID, documentType: documentType,
-								sinceRevision: startRevision, authorization: self.authorization)
-
-			// Handle results
-			if info != nil {
-				// Success
-				documentRevisionInfos += info!.documentRevisionInfos
-				startRevision = info!.documentRevisionInfos.map({ $0.revision }).max()! + 1
-
-				// Check if is complete
-				if info!.isComplete {
-					break
-				}
-			} else {
-				// Error
-				throw error!
-			}
-		}
-
-		// Iterate document IDs and retrieve any needed documents
-		try documentIterateIDs(documentType: documentType, documentRevisionInfos: documentRevisionInfos,
-				activeOnly: activeOnly) { try proc(documentCreateProc($0, self)) }
+		// Iterate
+		try documentIterate(for: documentType, activeOnly: activeOnly, batchCount: 1000,
+				documentCreateProc: documentCreateProc, proc: proc)
 	}
 
 	//------------------------------------------------------------------------------------------------------------------
@@ -1175,6 +1149,80 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 
 	//------------------------------------------------------------------------------------------------------------------
 	public func cache(_ value :Any?, for key :String) { self.remoteStorageCache.set(value, for: key) }
+
+	//------------------------------------------------------------------------------------------------------------------
+	public func documentIterate(for documentType :String, activeOnly: Bool, batchCount :Int,
+			documentCreateProc :MDSDocument.CreateProc, proc :MDSDocument.Proc) throws {
+		// Setup
+		let	lastRevisionKey = "_\(documentType)-lastRevision"
+		var	lastRevision = self.remoteStorageCache.int(for: lastRevisionKey) ?? 0
+
+		let	remoteStorageCacheQueue = DispatchQueue(label: "MDSRemoteStorage Remote Storage Cache for \(documentType)")
+
+		// Loop until we're done
+		while true {
+			// Retrieve info
+			var	timingDate = Date()
+			let	(info, error) =
+						self.httpEndpointClient.documentGetDocumentFullInfos(documentStorageID: self.documentStorageID,
+								documentType: documentType, sinceRevision: lastRevision, count: batchCount,
+								authorization: self.authorization)
+			guard let (documentFullInfos, isComplete) = info else { throw error! }
+
+			// Check if have any
+			if let revision = documentFullInfos.map({ $0.revision }).max() {
+				// Update caches
+				timingDate = Date()
+
+				// Update the document backing cache
+				documentBackingCacheUpdate(for: documentType, with: documentFullInfos)
+
+				// Queue remote storage cache updates
+				remoteStorageCacheQueue.async() {
+					// Update remote storage cache
+					self.remoteStorageCache.add(documentFullInfos, for: documentType)
+
+					// Note last revision stored
+					self.remoteStorageCache.set(revision, for: lastRevisionKey)
+				}
+
+				// Continue from here
+				lastRevision = revision
+			}
+
+			// Check if is complete
+			if isComplete || documentFullInfos.isEmpty {
+				break
+			}
+		}
+
+		// Wait for remote storage cache updates
+		remoteStorageCacheQueue.sync() {}
+
+		// Iterate all documents from the cache
+		let	batch = self.batchMap.value(for: .current)
+		try autoreleasepool() {
+			// Get full infos
+			let	cachedDocumentFullInfos =
+						self.remoteStorageCache.documentFullInfos(for: documentType, activeOnly: false)
+			
+			// Iterate
+			let	documentBackings = documentBackingCacheUpdate(for: documentType, with: cachedDocumentFullInfos)
+			try documentBackings.forEach() {
+				// Check if in batch
+				if let documentInfo = batch?.documentInfoGet(for: $0.documentID) {
+					// Have document in batch
+					if !activeOnly || (documentInfo.documentBacking == nil) || documentInfo.documentBacking!.active {
+						// Call proc
+						try proc(documentCreateProc($0.documentID, self))
+					}
+				} else if !activeOnly || $0.active {
+					// Call proc
+					try proc(documentCreateProc($0.documentID, self))
+				}
+			}
+		}
+	}
 
 	//------------------------------------------------------------------------------------------------------------------
 	public func indexGetStatus(for name :String) throws -> Bool {

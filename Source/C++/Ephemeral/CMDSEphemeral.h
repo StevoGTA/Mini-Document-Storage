@@ -90,7 +90,8 @@ class CMDSEphemeral : public CMDSDocumentStorageServer {
 					TVResult<UInt32>							collectionGetDocumentCount(const CString& name) const;
 					OV<SError>									collectionIterate(const CString& name,
 																		const CString& documentType,
-																		CMDSDocument::Proc proc, void* procUserData) const;
+																		CMDSDocument::Proc proc, void* procUserData)
+																		const;
 
 					DocumentCreateResultInfosResult				documentCreate(
 																		const CMDSDocument::InfoForNew&
@@ -198,12 +199,12 @@ class CMDSEphemeral : public CMDSDocumentStorageServer {
 
 					DocumentRevisionInfosResult					documentRevisionInfos(const CString& documentType,
 																		const TArray<CString>& documentIDs) const;
-					DocumentRevisionInfosResult					documentRevisionInfos(const CString& documentType,
+					DocumentRevisionInfosWithTotalCountResult	documentRevisionInfos(const CString& documentType,
 																		UInt32 sinceRevision, const OV<UInt32>& count)
 																		const;
 					DocumentFullInfosResult						documentFullInfos(const CString& documentType,
 																		const TArray<CString>& documentIDs) const;
-					DocumentFullInfosResult						documentFullInfos(const CString& documentType,
+					DocumentFullInfosWithTotalCountResult		documentFullInfos(const CString& documentType,
 																		UInt32 sinceRevision, const OV<UInt32>& count)
 																		const;
 

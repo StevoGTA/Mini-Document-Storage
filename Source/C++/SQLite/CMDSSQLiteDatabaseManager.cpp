@@ -3120,6 +3120,15 @@ UInt32 CMDSSQLiteDatabaseManager::documentCount(const CString& documentType, boo
 }
 
 //----------------------------------------------------------------------------------------------------------------------
+UInt32 CMDSSQLiteDatabaseManager::documentCount(const CString& documentType, UInt32 sinceRevision)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Return count
+	return mInternals->getDocumentTables(documentType).getInfoTable().count(
+			CSQLiteWhere(CDocumentTypeInfoTable::mRevisionTableColumn, CString(OSSTR(">")), sinceRevision));
+}
+
+//----------------------------------------------------------------------------------------------------------------------
 bool CMDSSQLiteDatabaseManager::documentTypeIsKnown(const CString& documentType)
 //----------------------------------------------------------------------------------------------------------------------
 {

@@ -206,12 +206,10 @@ public class MDSRemoteStorageCache {
 
 		// Iterate records in database
 		var	documentFullInfos = [MDSDocument.FullInfo]()
-		try! sqliteTable.select() {
+		try! sqliteTable.select(where: activeOnly ? SQLiteWhere(tableColumn: activeTableColumn, value: 1) : nil) {
 			// Process results
-			let	active = Int($0.integer(for: activeTableColumn)!)
-			guard !activeOnly || (active == 1) else { return }
-
 			let	id = $0.text(for: idTableColumn)!
+			let	active = Int($0.integer(for: activeTableColumn)!)
 			let	revision = Int($0.integer(for: revisionTableColumn)!)
 			let	creationDate = Date(timeIntervalSince1970: $0.real(for: creationDateTableColumn)!)
 			let	modificationDate = Date(timeIntervalSince1970: $0.real(for: modificationDateTableColumn)!)
@@ -230,7 +228,8 @@ public class MDSRemoteStorageCache {
 
 			// Add to array
 			documentFullInfos.append(
-					MDSDocument.FullInfo(documentID: id, revision: revision, active: true, creationDate: creationDate,
+					MDSDocument.FullInfo(documentID: id, revision: revision, active: active == 1,
+							creationDate: creationDate,
 							modificationDate: modificationDate, propertyMap: propertyMap,
 							attachmentInfoByID: attachmentInfoByID))
 		}
@@ -275,14 +274,7 @@ public class MDSRemoteStorageCache {
 						let	attachmentInfoByID :MDSDocument.AttachmentInfoByID
 						if let data = $0.blob(for: attachmentInfoTableColumn) {
 							// Have info
-							attachmentInfoByID =
-									(try! JSONSerialization.jsonObject(with: data, options: [])
-													as! [String : [String : Any]])
-											.mapValues({
-													MDSDocument.AttachmentInfo(id: ($0["id"] as? String) ?? "None",
-															revision: $0["revision"] as! Int,
-															info: $0["info"] as! [String : Any])
-											})
+							attachmentInfoByID = MDSDocument.AttachmentInfoByID(data)
 						} else {
 							// Don't have info
 							attachmentInfoByID = [:]
@@ -340,13 +332,7 @@ public class MDSRemoteStorageCache {
 			let	attachmentInfoByID :MDSDocument.AttachmentInfoByID
 			if let data = $0.blob(for: attachmentInfoTableColumn) {
 				// Have info
-				attachmentInfoByID =
-						(try! JSONSerialization.jsonObject(with: data, options: []) as! [String : [String : Any]])
-								.mapPairs({
-										($0,
-												MDSDocument.AttachmentInfo(id: $0, revision: $1["revision"] as! Int,
-														info: $1["info"] as! [String : Any]))
-								})
+				attachmentInfoByID = MDSDocument.AttachmentInfoByID(data)
 			} else {
 				// Don't have info
 				attachmentInfoByID = [:]

@@ -30,10 +30,10 @@ protocol MDSDocumentStorageServer : MDSDocumentStorageCore, MDSDocumentStorage {
 
 	func documentRevisionInfos(for documentType :String, documentIDs :[String]) throws -> [MDSDocument.RevisionInfo]
 	func documentRevisionInfos(for documentType :String, sinceRevision :Int, count :Int?) throws ->
-			[MDSDocument.RevisionInfo]
+			(totalCount :Int, documentRevisionInfos :[MDSDocument.RevisionInfo])
 	func documentFullInfos(for documentType :String, documentIDs :[String]) throws -> [MDSDocument.FullInfo]
 	func documentFullInfos(for documentType :String, sinceRevision :Int, count :Int?) throws ->
-			[MDSDocument.FullInfo]
+			(totalCount :Int, documentFullInfos :[MDSDocument.FullInfo])
 
 	func documentValue(for documentType :String, documentID :String, property :String) -> Any?
 	func documentUpdate(for documentType :String, documentUpdateInfos :[MDSDocument.UpdateInfo]) throws ->

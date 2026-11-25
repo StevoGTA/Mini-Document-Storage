@@ -3053,13 +3053,16 @@ TVResult<TArray<CMDSDocument::RevisionInfo> > CMDSSQLite::documentRevisionInfos(
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-TVResult<TArray<CMDSDocument::RevisionInfo> > CMDSSQLite::documentRevisionInfos(const CString& documentType,
-		UInt32 sinceRevision, const OV<UInt32>& count) const
+TVResult<CMDSDocumentStorageServer::DocumentRevisionInfosWithTotalCount> CMDSSQLite::documentRevisionInfos(
+		const CString& documentType, UInt32 sinceRevision, const OV<UInt32>& count) const
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Validate
 	if (!mInternals->mDatabaseManager.documentTypeIsKnown(documentType))
-		return TVResult<TArray<CMDSDocument::RevisionInfo> >(getUnknownDocumentTypeError(documentType));
+		return TVResult<DocumentRevisionInfosWithTotalCount>(getUnknownDocumentTypeError(documentType));
+
+	// Get count
+	UInt32	totalCount = mInternals->mDatabaseManager.documentCount(documentType, sinceRevision);
 
 	// Iterate
 	TNArray<CMDSDocument::RevisionInfo>	documentRevisionInfos;
@@ -3068,7 +3071,8 @@ TVResult<TArray<CMDSDocument::RevisionInfo> > CMDSSQLite::documentRevisionInfos(
 					(DMDocumentInfo::ProcInfo::Proc) Internals::addDocumentInfoToDocumentRevisionInfoArray,
 					&documentRevisionInfos));
 
-	return TVResult<TArray<CMDSDocument::RevisionInfo> >(documentRevisionInfos);
+	return TVResult<DocumentRevisionInfosWithTotalCount>(
+			DocumentRevisionInfosWithTotalCount(totalCount, documentRevisionInfos));
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -3111,20 +3115,23 @@ TVResult<TArray<CMDSDocument::FullInfo> > CMDSSQLite::documentFullInfos(const CS
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-TVResult<TArray<CMDSDocument::FullInfo> > CMDSSQLite::documentFullInfos(const CString& documentType,
-		UInt32 sinceRevision, const OV<UInt32>& count) const
+TVResult<CMDSDocumentStorageServer::DocumentFullInfosWithTotalCount> CMDSSQLite::documentFullInfos(
+		const CString& documentType, UInt32 sinceRevision, const OV<UInt32>& count) const
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Validate
 	if (!mInternals->mDatabaseManager.documentTypeIsKnown(documentType))
-		return TVResult<TArray<CMDSDocument::FullInfo> >(getUnknownDocumentTypeError(documentType));
+		return TVResult<DocumentFullInfosWithTotalCount>(getUnknownDocumentTypeError(documentType));
+
+	// Get count
+	UInt32	totalCount = mInternals->mDatabaseManager.documentCount(documentType, sinceRevision);
 
 	// Iterate document backings
 	TNArray<CMDSDocument::FullInfo>	documentFullInfos;
 	mInternals->documentBackingsIterate(documentType, sinceRevision, count, false,
 			(CMDSSQLiteDocumentBacking::KeyProc) Internals::addDocumentInfoToDocumentFullInfoArray, &documentFullInfos);
 
-	return TVResult<TArray<CMDSDocument::FullInfo> >(documentFullInfos);
+	return TVResult<DocumentFullInfosWithTotalCount>(DocumentFullInfosWithTotalCount(totalCount, documentFullInfos));
 }
 
 //----------------------------------------------------------------------------------------------------------------------

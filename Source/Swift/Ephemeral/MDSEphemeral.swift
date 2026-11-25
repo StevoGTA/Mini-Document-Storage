@@ -1495,13 +1495,14 @@ public class MDSEphemeral : MDSDocumentStorageCore, MDSDocumentStorage {
 
 	//------------------------------------------------------------------------------------------------------------------
 	func documentRevisionInfos(for documentType :String, sinceRevision :Int, count :Int?) throws ->
-			[MDSDocument.RevisionInfo] {
+			(totalCount :Int, documentRevisionInfos :[MDSDocument.RevisionInfo]) {
 		// Iterate document backings
 		var	documentRevisionInfos = [MDSDocument.RevisionInfo]()
-		try documentBackingsIterate(for: documentType, sinceRevision: sinceRevision, count: count, activeOnly: false)
-				{ documentRevisionInfos.append($0.documentRevisionInfo) }
+		let	totalCount =
+					try documentBackingsIterate(for: documentType, sinceRevision: sinceRevision, count: count,
+							activeOnly: false) { documentRevisionInfos.append($0.documentRevisionInfo) }
 
-		return documentRevisionInfos
+		return (totalCount, documentRevisionInfos)
 	}
 
 	//------------------------------------------------------------------------------------------------------------------
@@ -1516,13 +1517,14 @@ public class MDSEphemeral : MDSDocumentStorageCore, MDSDocumentStorage {
 
 	//------------------------------------------------------------------------------------------------------------------
 	func documentFullInfos(for documentType :String, sinceRevision :Int, count :Int?) throws ->
-			[MDSDocument.FullInfo] {
+			(totalCount :Int, documentFullInfos :[MDSDocument.FullInfo]) {
 		// Iterate document backings
 		var	documentFullInfos = [MDSDocument.FullInfo]()
-		try documentBackingsIterate(for: documentType, sinceRevision: sinceRevision, count: count, activeOnly: false)
-				{ documentFullInfos.append($0.documentFullInfo) }
+		let	totalCount =
+					try documentBackingsIterate(for: documentType, sinceRevision: sinceRevision, count: count,
+							activeOnly: false) { documentFullInfos.append($0.documentFullInfo) }
 
-		return documentFullInfos
+		return (totalCount, documentFullInfos)
 	}
 
 	//------------------------------------------------------------------------------------------------------------------
@@ -1755,8 +1757,9 @@ public class MDSEphemeral : MDSDocumentStorageCore, MDSDocumentStorage {
 	}
 
 	//------------------------------------------------------------------------------------------------------------------
+	@discardableResult
 	private func documentBackingsIterate(for documentType :String, sinceRevision :Int, count :Int?, activeOnly: Bool,
-			proc :(_ documentBacking :DocumentBacking) throws -> Void) throws {
+			proc :(_ documentBacking :DocumentBacking) throws -> Void) throws -> Int {
 		// Retrieve document backings
 		let	documentBackings =
 					try self.documentMapsLock.read() { () -> [DocumentBacking] in
@@ -1778,6 +1781,8 @@ public class MDSEphemeral : MDSDocumentStorageCore, MDSDocumentStorage {
 			// Don't have count
 			try documentBackings.forEach({ try proc($0) })
 		}
+
+		return documentBackings.count
 	}
 
 	//------------------------------------------------------------------------------------------------------------------

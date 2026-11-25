@@ -1284,18 +1284,21 @@ public class MDSSQLite : MDSDocumentStorageCore, MDSDocumentStorage {
 
 	//------------------------------------------------------------------------------------------------------------------
 	func documentRevisionInfos(for documentType :String, sinceRevision :Int, count :Int?) throws ->
-			[MDSDocument.RevisionInfo] {
+			(totalCount :Int, documentRevisionInfos :[MDSDocument.RevisionInfo]) {
 		// Validate
 		guard self.databaseManager.documentTypeIsKnown(documentType) else {
 			throw MDSDocumentStorageError.unknownDocumentType(documentType: documentType)
 		}
+
+		// Get count
+		let	totalCount = self.databaseManager.documentCount(for: documentType, sinceRevision: sinceRevision)
 
 		// Iterate
 		var	documentRevisionInfos = [MDSDocument.RevisionInfo]()
 		self.databaseManager.documentInfoIterate(documentType: documentType, sinceRevision: sinceRevision, count: count,
 				activeOnly: false) { documentRevisionInfos.append($0.documentRevisionInfo) }
 
-		return documentRevisionInfos
+		return (totalCount, documentRevisionInfos)
 	}
 
 	//------------------------------------------------------------------------------------------------------------------
@@ -1338,18 +1341,21 @@ public class MDSSQLite : MDSDocumentStorageCore, MDSDocumentStorage {
 
 	//------------------------------------------------------------------------------------------------------------------
 	func documentFullInfos(for documentType :String, sinceRevision :Int, count :Int?) throws ->
-			[MDSDocument.FullInfo] {
+			(totalCount :Int, documentFullInfos :[MDSDocument.FullInfo]) {
 		// Validate
 		guard self.databaseManager.documentTypeIsKnown(documentType) else {
 			throw MDSDocumentStorageError.unknownDocumentType(documentType: documentType)
 		}
+
+		// Get count
+		let	totalCount = self.databaseManager.documentCount(for: documentType, sinceRevision: sinceRevision)
 
 		// Iterate document backings
 		var	documentFullInfos = [MDSDocument.FullInfo]()
 		try documentBackingsIterate(documentType: documentType, sinceRevision: sinceRevision, count: count,
 				activeOnly: false) { documentFullInfos.append($0.documentFullInfo) }
 
-		return documentFullInfos
+		return (totalCount, documentFullInfos)
 	}
 
 	//------------------------------------------------------------------------------------------------------------------

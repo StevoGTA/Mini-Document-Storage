@@ -173,12 +173,12 @@ class CMDSSQLite : public CMDSDocumentStorageServer {
 
 					DocumentRevisionInfosResult					documentRevisionInfos(const CString& documentType,
 																		const TArray<CString>& documentIDs) const;
-					DocumentRevisionInfosResult					documentRevisionInfos(const CString& documentType,
+					DocumentRevisionInfosWithTotalCountResult	documentRevisionInfos(const CString& documentType,
 																		UInt32 sinceRevision, const OV<UInt32>& count)
 																		const;
 					DocumentFullInfosResult						documentFullInfos(const CString& documentType,
 																		const TArray<CString>& documentIDs) const;
-					DocumentFullInfosResult						documentFullInfos(const CString& documentType,
+					DocumentFullInfosWithTotalCountResult		documentFullInfos(const CString& documentType,
 																		UInt32 sinceRevision,
 																		const OV<UInt32>& count) const;
 
