@@ -1162,7 +1162,6 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 		// Loop until we're done
 		while true {
 			// Retrieve info
-			var	timingDate = Date()
 			let	(info, error) =
 						self.httpEndpointClient.documentGetDocumentFullInfos(documentStorageID: self.documentStorageID,
 								documentType: documentType, sinceRevision: lastRevision, count: batchCount,
@@ -1171,9 +1170,6 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 
 			// Check if have any
 			if let revision = documentFullInfos.map({ $0.revision }).max() {
-				// Update caches
-				timingDate = Date()
-
 				// Update the document backing cache
 				documentBackingCacheUpdate(for: documentType, with: documentFullInfos)
 
@@ -1332,10 +1328,6 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 					// Signal
 					semaphore.signal()
 				})
-		if !errors.isEmpty {
-			// Error
-			throw errors.first!
-		}
 
 		// Process results
 		while !allDone || !documentCreateReturnInfos.isEmpty {
@@ -1367,6 +1359,12 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 									creationDate: $0.creationDate, modificationDate: $0.modificationDate)
 						})
 			}
+		}
+
+		// Check for error
+		if !errors.isEmpty {
+			// Error
+			throw errors.first!
 		}
 
 		return documentOverviewInfos
@@ -1403,10 +1401,6 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 					// Signal
 					semaphore.signal()
 				})
-		if !errors.isEmpty {
-			// Error
-			throw errors.first!
-		}
 
 		// Process results
 		while !allDone || !documentFullInfos.isEmpty {
@@ -1424,6 +1418,12 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 				// Update caches
 				cacheUpdate(for: documentType, with: documentFullInfosToProcess).forEach() { proc($0) }
 			}
+		}
+
+		// Check for error
+		if !errors.isEmpty {
+			// Error
+			throw errors.first!
 		}
 	}
 
@@ -1519,10 +1519,6 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 					// Signal
 					semaphore.signal()
 				})
-		if !errors.isEmpty {
-			// Error
-			throw errors.first!
-		}
 
 		// Process results
 		while !allDone || !documentUpdateReturnInfos.isEmpty {
@@ -1554,6 +1550,12 @@ open class MDSRemoteStorage : MDSDocumentStorageCore, MDSDocumentStorage {
 							})
 				cacheUpdate(for: documentType, with: documentFullInfos)
 			}
+		}
+
+		// Check for error
+		if !errors.isEmpty {
+			// Error
+			throw errors.first!
 		}
 	}
 
